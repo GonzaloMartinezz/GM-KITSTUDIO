@@ -476,12 +476,22 @@ export const AdminDataProvider = ({ children }) => {
       customerName: newTx.customer || 'Nuevo Cliente',
       customerClinic: newTx.clinic || '',
       customerPhone: newTx.phone || '',
+      // Antes no se mandaba productId: el backend de /orders/manual SOLO
+      // descuenta stock cuando viene un productId valido (if (productId) {...}),
+      // asi que cada venta cargada a mano desde este modal quedaba sin
+      // tocar el stock del kit. Como hay un unico producto (el kit), lo
+      // mandamos siempre que ya lo tengamos cargado.
+      productId: kitProduct?._id,
+      productName: kitProduct?.name,
       quantity: qty,
       unitPrice,
       paymentMethod: PAYMENT_LABEL_TO_KEY[newTx.paymentMethod] || 'efectivo',
       status: ORDER_STATUS_LABEL_TO_KEY[newTx.status] || 'confirmado',
     });
-    await fetchDashboardAndTrend(timeframe, timeframe === 'Personalizado' ? dateRange : null);
+    await Promise.all([
+      fetchDashboardAndTrend(timeframe, timeframe === 'Personalizado' ? dateRange : null),
+      fetchKitProduct(),
+    ]);
   };
   const updateTransaction = async (id, updatedFields) => {
     const payload = {};
