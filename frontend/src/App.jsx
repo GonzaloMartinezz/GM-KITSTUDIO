@@ -1,28 +1,17 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
-// Layouts
-import PublicLayout from './layouts/PublicLayout';
-import AdminLayout from './layouts/AdminLayout';
-
-// Auth guards
+// La tienda (inicio) va en el bundle principal: es lo primero que ve el cliente
+// y no debe esperar una descarga extra. Todo lo demás se carga bajo demanda.
+import StoreLayout from './layouts/StoreLayout';
+import Store from './pages/Store';
 import ProtectedRoute from './components/ProtectedRoute';
-import ClientRoute from './components/ClientRoute';
 import SiteNotice from './components/SiteNotice';
 
-// Loading fallback component
-const LoadingSpinner = () => (
-  <div className="min-h-screen flex items-center justify-center bg-brand-5">
-    <div className="w-8 h-8 border-4 border-brand-3 border-t-transparent rounded-full animate-spin"></div>
-  </div>
-);
-
-// Lazy Loaded Pages
-const Home = lazy(() => import('./pages/Home'));
-const ProductDetail = lazy(() => import('./pages/ProductDetail'));
-const About = lazy(() => import('./pages/About'));
-const Products = lazy(() => import('./pages/Products'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const OrderStatus = lazy(() => import('./pages/OrderStatus'));
 const Login = lazy(() => import('./pages/Login'));
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const AdminVentas = lazy(() => import('./pages/admin/AdminVentas'));
 const AdminInventario = lazy(() => import('./pages/admin/AdminInventario'));
@@ -30,56 +19,46 @@ const AdminFinanzas = lazy(() => import('./pages/admin/AdminFinanzas'));
 const AdminProveedores = lazy(() => import('./pages/admin/AdminProveedores'));
 const AdminLeads = lazy(() => import('./pages/admin/AdminLeads'));
 const AdminConfiguracion = lazy(() => import('./pages/admin/AdminConfiguracion'));
-const CargarProductos = lazy(() => import('./pages/CargarProductos'));
-const PaymentResult = lazy(() => import('./pages/PaymentResult'));
+
+const LoadingSpinner = () => (
+  <div className="flex min-h-screen items-center justify-center bg-[#F4F2EC]">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#0C3B45] border-t-transparent" />
+  </div>
+);
+
+// El aviso de cookies solo hace falta donde hay sesión (login y panel).
+const NoticeGate = () => {
+  const { pathname } = useLocation();
+  return /^\/(login|admin)/.test(pathname) ? <SiteNotice /> : null;
+};
 
 function App() {
   return (
     <Router>
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
-
-          {/* === AUTH ROUTES === */}
-          <Route path="/login" element={<Login />} />
-
-          {/* === PUBLIC E-COMMERCE ROUTES === */}
-          <Route path="/cargarproductos" element={<CargarProductos />} />
-          <Route path="/comprarproducto" element={<Navigate to="/cargarproductos" replace />} />
-          <Route path="/comprarproductos" element={<Navigate to="/cargarproductos" replace />} />
-
-          {/* === RESULTADO DE PAGO (Mercado Pago back_urls) === */}
-          <Route
-            path="/pago/exito"
-            element={
-              <ClientRoute>
-                <PaymentResult outcome="success" />
-              </ClientRoute>
-            }
-          />
-          <Route
-            path="/pago/pendiente"
-            element={
-              <ClientRoute>
-                <PaymentResult outcome="pending" />
-              </ClientRoute>
-            }
-          />
-          <Route
-            path="/pago/error"
-            element={
-              <ClientRoute>
-                <PaymentResult outcome="failure" />
-              </ClientRoute>
-            }
-          />
-          <Route element={<PublicLayout />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/product/:id" element={<ProductDetail />} />
-            <Route path="/productos" element={<Products />} />
-            <Route path="/nosotros" element={<About />} />
+          {/* === TIENDA (pública, sin cuenta) === */}
+          <Route element={<StoreLayout />}>
+            <Route path="/" element={<Store />} />
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/pedido/:id" element={<OrderStatus />} />
+            {/* Vuelta de Mercado Pago: /pago/exito | /pago/pendiente | /pago/error */}
+            <Route path="/pago/:result" element={<OrderStatus />} />
           </Route>
 
-          {/* === ADMIN DASHBOARD ROUTES (requieren rol admin) === */}
+          {/* Links viejos: todo apunta a la tienda o al checkout */}
+          <Route path="/productos" element={<Navigate to="/" replace />} />
+          <Route path="/product/:id" element={<Navigate to="/" replace />} />
+          <Route path="/nosotros" element={<Navigate to="/" replace />} />
+          <Route path="/contacto" element={<Navigate to="/" replace />} />
+          <Route path="/cargarproductos" element={<Navigate to="/checkout" replace />} />
+          <Route path="/comprarproducto" element={<Navigate to="/checkout" replace />} />
+          <Route path="/comprarproductos" element={<Navigate to="/checkout" replace />} />
+
+          {/* === ACCESO ADMIN === */}
+          <Route path="/login" element={<Login />} />
+
+          {/* === PANEL ADMIN (requiere rol admin) === */}
           <Route
             path="/admin"
             element={
@@ -95,12 +74,12 @@ function App() {
             <Route path="proveedores" element={<AdminProveedores />} />
             <Route path="clientes" element={<AdminLeads />} />
             <Route path="configuracion" element={<AdminConfiguracion />} />
-            {/* Future admin routes like /admin/employees can go here */}
           </Route>
 
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      <SiteNotice />
+      <NoticeGate />
     </Router>
   );
 }

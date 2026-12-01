@@ -189,15 +189,35 @@ const updateOrderStatus = async (req, res, next) => {
         });
       }
 
-      // Crear transacción de reembolso
-      await Transaction.create({
-        order: order._id,
-        user: order.user,
-        type: 'refund',
-        amount: order.totalAmount,
-        description: `Cancelación ${order.orderNumber}`,
-        category: 'reembolso',
-      });
+      // Crear transacción de reembolso — solo si esa venta llegó a registrar un
+      // ingreso (un pedido web sin pagar que se cancela no tiene nada que devolver).
+      const hadIncome = await Transaction.exists({ order: order._id, type: 'income' });
+      if (hadIncome) {
+        await Transaction.create({
+          order: order._id,
+          user: order.user,
+          type: 'refund',
+          amount: order.totalAmount,
+          description: `Cancelación ${order.orderNumber}`,
+          category: 'reembolso',
+        });
+      }
+    }
+
+    // Pedidos web por transferencia/efectivo: el ingreso se registra cuando el
+    // admin los marca como pagados (los de Mercado Pago lo hace el webhook).
+    if (status === 'pagado' && order.status !== 'pagado') {
+      const alreadyCounted = await Transaction.exists({ order: order._id, type: 'income' });
+      if (!alreadyCounted) {
+        await Transaction.create({
+          order: order._id,
+          user: order.user,
+          type: 'income',
+          amount: order.totalAmount,
+          description: `Venta ${order.orderNumber} - cobro confirmado`,
+          category: 'venta',
+        });
+      }
     }
 
     order.status = status;

@@ -162,6 +162,13 @@ export const paymentsAPI = {
   status: (orderId) => api.get(`/payments/status/${orderId}`),
 };
 
+// Checkout público: la compra no requiere cuenta ni sesión.
+export const checkoutAPI = {
+  product: () => api.get('/checkout/product'),
+  create: (data) => api.post('/checkout', data),
+  getOrder: (id, token) => api.get(`/checkout/orders/${id}`, { params: { token } }),
+};
+
 export const leadsAPI = {
   list: () => api.get('/leads'),
   create: (data) => api.post('/leads', data),

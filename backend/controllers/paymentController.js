@@ -267,14 +267,17 @@ const webhook = async (req, res) => {
 
     if (mpStatus === 'approved' && !wasApproved) {
       order.status = 'pagado';
-      await Transaction.create({
-        order: order._id,
-        user: order.user,
-        type: 'income',
-        amount: order.totalAmount,
-        description: `Venta ${order.orderNumber} - Mercado Pago (${paymentData.payment_type_id || 'pago'})`,
-        category: 'venta',
-      });
+      const alreadyCounted = await Transaction.exists({ order: order._id, type: 'income' });
+      if (!alreadyCounted) {
+        await Transaction.create({
+          order: order._id,
+          user: order.user,
+          type: 'income',
+          amount: order.totalAmount,
+          description: `Venta ${order.orderNumber} - Mercado Pago (${paymentData.payment_type_id || 'pago'})`,
+          category: 'venta',
+        });
+      }
     } else if (['rejected', 'cancelled'].includes(mpStatus) && order.status !== 'cancelado') {
       order.status = 'cancelado';
       for (const item of order.items) {

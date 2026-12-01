@@ -36,11 +36,17 @@ const updateSettings = async (req, res, next) => {
       instagramUrl,
       freeShippingMinKits,
       shippingDiscountAmount,
+      bankAlias,
+      bankHolder,
+      bankCbu,
     } = req.body;
 
     if (whatsappNumber !== undefined) settings.whatsappNumber = whatsappNumber;
     if (contactEmail !== undefined) settings.contactEmail = contactEmail;
     if (instagramUrl !== undefined) settings.instagramUrl = instagramUrl;
+    if (bankAlias !== undefined) settings.bankAlias = String(bankAlias).trim();
+    if (bankHolder !== undefined) settings.bankHolder = String(bankHolder).trim();
+    if (bankCbu !== undefined) settings.bankCbu = String(bankCbu).trim();
     if (freeShippingMinKits !== undefined) settings.freeShippingMinKits = Number(freeShippingMinKits);
     if (shippingDiscountAmount !== undefined) settings.shippingDiscountAmount = Number(shippingDiscountAmount);
 

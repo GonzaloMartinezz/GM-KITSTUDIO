@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminErrorBoundary from '../components/admin/AdminErrorBoundary';
 import { AdminDataProvider, useAdminData } from '../context/AdminDataContext';
+import { loadLegacyFonts } from '../lib/legacyFonts';
 
 // El banner de "no se pudieron cargar los datos" antes solo se mostraba
 // en AdminDashboard.jsx. Si el fetch inicial (producto, dashboard, etc.)
@@ -32,6 +33,9 @@ const AdminErrorBanner = () => {
 
 const AdminLayout = () => {
   const location = useLocation();
+  useEffect(() => {
+    loadLegacyFonts();
+  }, []);
   return (
     <AdminDataProvider>
       <div className="h-dvh w-full bg-[#F8F9FB] font-geist flex flex-col md:flex-row overflow-hidden">

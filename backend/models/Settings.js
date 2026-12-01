@@ -24,6 +24,24 @@ const settingsSchema = new mongoose.Schema(
     instagramUrl: {
       type: String,
       default: 'https://instagram.com/gmkitstudio',
+    },
+    bankAlias: {
+      type: String,
+      default: '',
+      trim: true,
+      description: 'Alias de CBU/CVU para recibir transferencias',
+    },
+    bankHolder: {
+      type: String,
+      default: '',
+      trim: true,
+      description: 'Titular de la cuenta (se muestra al cliente)',
+    },
+    bankCbu: {
+      type: String,
+      default: '',
+      trim: true,
+      description: 'CBU/CVU (opcional)',
     }
   },
   {

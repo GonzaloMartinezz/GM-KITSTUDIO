@@ -25,9 +25,23 @@ const orderSchema = new mongoose.Schema({
     default: '',
     trim: true,
   },
+  customerEmail: {
+    type: String,
+    default: '',
+    trim: true,
+    lowercase: true,
+  },
   createdByAdmin: {
     type: Boolean,
     default: false,
+  },
+  // Token aleatorio para que un cliente SIN cuenta pueda ver el estado de su
+  // pedido (/pedido/:id?token=...) sin exponer pedidos ajenos. Se genera en el
+  // checkout público y nunca se devuelve en listados.
+  publicToken: {
+    type: String,
+    index: true,
+    select: false,
   },
   items: [{
     product: {

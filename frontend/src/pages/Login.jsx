@@ -2,13 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import { loadLegacyFonts } from '../lib/legacyFonts';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, register, googleLogin, authError, clearError, isAuthenticated, isAdmin } = useAuth();
+  const { login, register, googleLogin, authError, clearError, isAuthenticated, isAdmin, ensureSession } = useAuth();
+
+  useEffect(() => {
+    loadLegacyFonts();
+    ensureSession();
+  }, [ensureSession]);
 
   const [view, setView] = useState('home');
   const [mode, setMode] = useState('login');

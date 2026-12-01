@@ -28,4 +28,19 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-module.exports = { loginLimiter, apiLimiter };
+/**
+ * Rate limiter del checkout público (sin cuenta): evita que un bot llene la
+ * base de pedidos falsos y reserve todo el stock. 20 pedidos/hora por IP es
+ * más que suficiente para una compra real (incluso una clínica que repite).
+ */
+const checkoutLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  message: {
+    message: 'Hiciste muchos pedidos en poco tiempo. Escribinos por WhatsApp y lo resolvemos al instante.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+module.exports = { loginLimiter, apiLimiter, checkoutLimiter };

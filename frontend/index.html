@@ -1,14 +1,96 @@
 <!doctype html>
-<html lang="en">
+<html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/images/LOGOia.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="GM KIT STUDIO - Aliado estratégico en bioseguridad para consultorios odontológicos. Fabricación de kits estériles y descartables." />
-    <title>GMKITSTUDIO</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Oswald:wght@500;600;700&family=Bebas+Neue&family=Changa+One:ital@0;1&family=Geist+Pixel&display=swap" rel="stylesheet">
+    <title>GM Kit Studio | Kit quirúrgico odontológico descartable estéril en Tucumán</title>
+    <meta name="description" content="Kit quirúrgico odontológico descartable y estéril, completo y listo para usar. Comprá online en 1 minuto, sin crear cuenta. Envíos en Tucumán y NOA. Pagá con Mercado Pago, transferencia o efectivo." />
+    <meta name="theme-color" content="#0C3B45" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <link rel="icon" type="image/png" href="/images/LOGOia.png" />
+
+    <!-- Open Graph / redes (WhatsApp, Instagram, Facebook) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GM Kit Studio" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="GM Kit Studio | Kit quirúrgico odontológico descartable" />
+    <meta property="og:description" content="Kit completo, estéril y listo para usar. Comprá online sin crear cuenta. Envíos en Tucumán y NOA." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Tipografías propias (sin Google Fonts): se descargan en paralelo con el HTML,
+         así el texto aparece directamente con su fuente final, sin saltos. -->
+    <link rel="preload" href="/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: 'Inter';
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('/fonts/inter-var-latin.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Bebas Neue';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('/fonts/bebas-neue-latin.woff2') format('woff2');
+      }
+      /* Fuentes de respaldo con las métricas de Inter / Bebas Neue: si por alguna
+         razón la fuente real tarda, el texto ocupa el mismo espacio (cero saltos). */
+      @font-face {
+        font-family: 'Inter Fallback';
+        src: local('Arial');
+        size-adjust: 107.12%;
+        ascent-override: 90.44%;
+        descent-override: 22.52%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: 'Bebas Fallback';
+        src: local('Arial');
+        size-adjust: 76.72%;
+        ascent-override: 117.32%;
+        descent-override: 39.11%;
+        line-gap-override: 0%;
+      }
+      html { background: #f4f2ec; }
+    </style>
+
+    <!-- La foto principal es el LCP: se pide desde el primer byte -->
+    <link
+      rel="preload"
+      as="image"
+      href="/store/kit-contenido-640.webp"
+      imagesrcset="/store/kit-contenido-640.webp 640w, /store/kit-contenido-960.webp 960w"
+      imagesizes="(min-width: 1024px) 540px, 100vw"
+      fetchpriority="high"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        "name": "GM Kit Studio",
+        "description": "Kits quirúrgicos odontológicos descartables y estériles. Venta online con envíos en Tucumán y NOA.",
+        "url": "%SITE_URL%/",
+        "image": "%SITE_URL%/og-image.jpg",
+        "telephone": "+5493816242482",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "San Miguel de Tucumán",
+          "addressRegion": "Tucumán",
+          "addressCountry": "AR"
+        },
+        "areaServed": ["Tucumán", "NOA"],
+        "paymentAccepted": "Mercado Pago, Transferencia bancaria, Efectivo",
+        "currenciesAccepted": "ARS"
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

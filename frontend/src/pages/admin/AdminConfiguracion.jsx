@@ -67,7 +67,7 @@ const AdminConfiguracion = () => {
   const { settings, updateSettings, loading } = useSettings();
 
   /* ── Datos de Contacto (ya existente, sin cambios) ── */
-  const [formData, setFormData] = useState({ whatsappNumber: '', contactEmail: '', instagramUrl: '' });
+  const [formData, setFormData] = useState({ whatsappNumber: '', contactEmail: '', instagramUrl: '', bankAlias: '', bankHolder: '', bankCbu: '' });
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -83,6 +83,9 @@ const AdminConfiguracion = () => {
         whatsappNumber: settings.whatsappNumber || '',
         contactEmail: settings.contactEmail || '',
         instagramUrl: settings.instagramUrl || '',
+        bankAlias: settings.bankAlias || '',
+        bankHolder: settings.bankHolder || '',
+        bankCbu: settings.bankCbu || '',
       });
       setShippingForm({
         freeShippingMinKits: settings.freeShippingMinKits ?? '',
@@ -616,7 +619,7 @@ const AdminConfiguracion = () => {
         <SectionCard
           icon={SettingsIcon}
           title="Datos de Contacto"
-          subtitle="Los datos que se muestran en la web."
+          subtitle="Los datos que se muestran en la web y en la confirmación de pedidos."
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -651,6 +654,48 @@ const AdminConfiguracion = () => {
                 onChange={handleChange}
                 className={inputClass}
               />
+            </div>
+
+            <div className="pt-2 border-t border-white/10">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-1/60 mb-3">
+                Datos para transferencias (se muestran al cliente al confirmar el pedido)
+              </p>
+              <div className="space-y-4">
+                <div>
+                  <FieldLabel>Alias</FieldLabel>
+                  <input
+                    type="text"
+                    name="bankAlias"
+                    value={formData.bankAlias}
+                    onChange={handleChange}
+                    placeholder="Ej: gm.kitstudio"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>CBU / CVU (opcional)</FieldLabel>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    name="bankCbu"
+                    value={formData.bankCbu}
+                    onChange={handleChange}
+                    placeholder="22 dígitos"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Titular de la cuenta</FieldLabel>
+                  <input
+                    type="text"
+                    name="bankHolder"
+                    value={formData.bankHolder}
+                    onChange={handleChange}
+                    placeholder="Nombre y apellido"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
             </div>
 
             {success && <FeedbackBanner type="success">Configuración guardada correctamente.</FeedbackBanner>}
