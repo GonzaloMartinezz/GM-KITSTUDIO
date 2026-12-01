@@ -2,12 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Truck, ShieldCheck, CreditCard, RefreshCw, MessageCircle, ArrowRight } from 'lucide-react';
 import QuantityStepper from './QuantityStepper';
+import AnimatedNumber from './AnimatedNumber';
 import { formatARS } from '../../lib/format';
 import { TRUST_POINTS } from '../../config/store';
 import { track } from '../../lib/analytics';
 
 const ICONS = { truck: Truck, shield: ShieldCheck, card: CreditCard, refresh: RefreshCw };
-const QUICK_QTY = [1, 5, 10, 20];
+const QUICK_QTY = [1, 5, 10, 20, 50];
 
 const BuyBox = ({ product, qty, setQty, whatsappLink, ctaRef }) => {
   const stock = product.stock;
@@ -15,6 +16,7 @@ const BuyBox = ({ product, qty, setQty, whatsappLink, ctaRef }) => {
   const outOfStock = known ? stock <= 0 : product.inStock === false;
   const total = product.price * qty;
   const quick = QUICK_QTY.filter((n) => !known || n <= stock);
+  const atMax = known && stock > 0 && qty >= Math.min(stock, 500);
 
   return (
     <div className="flex flex-col">
@@ -70,11 +72,26 @@ const BuyBox = ({ product, qty, setQty, whatsappLink, ctaRef }) => {
             ))}
           </div>
         </div>
-        {qty > 1 && (
-          <p className="mt-3 text-sm text-[#546A7E]" aria-live="polite">
-            {qty} kits × {formatARS(product.price)} = <strong className="text-[#0C3B45]">{formatARS(total)}</strong>
-          </p>
-        )}
+
+        {/* Total en vivo: se actualiza (con animación) al cambiar la cantidad */}
+        <div className="mt-4 flex items-end justify-between gap-4 rounded-2xl border border-[#E1D9CC] bg-white px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#546A7E]">
+              Total · {qty} kit{qty > 1 ? 's' : ''}
+            </p>
+            <p className="mt-0.5 text-sm text-[#546A7E]">
+              {qty} × {formatARS(product.price)} <span className="text-[#8A9AA8]">· envío a coordinar</span>
+            </p>
+          </div>
+          <AnimatedNumber value={total} className="font-bebas text-4xl leading-none text-[#0C3B45] sm:text-5xl" />
+        </div>
+        <p className="mt-1 text-sm font-medium text-[#8A5A00]" aria-live="polite">
+          {atMax
+            ? qty >= stock
+              ? `Es el máximo disponible ahora (${stock} kits).`
+              : 'Máximo por pedido: 500 kits. Para más, escribinos por WhatsApp.'
+            : ''}
+        </p>
       </div>
 
       {/* Acciones */}

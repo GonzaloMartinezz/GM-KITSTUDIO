@@ -52,14 +52,28 @@ export const GALLERY = [
 ];
 
 export const KIT_ITEMS = [
-  { name: 'Batas con puños', qty: 'x2', desc: 'Batas quirúrgicas con puños elastizados.', img: '/store/batas.webp' },
-  { name: 'Compresas impermeables', qty: '1 c/u', desc: 'De 1x1 m y de 50x50 cm, estériles e impermeables.', img: '/store/compresas.webp' },
-  { name: 'Campo fenestrado', qty: 'x1', desc: 'Campo fenestrado estéril por paciente.', img: '/store/campo-fenestrado.webp' },
-  { name: 'Cubre suctores', qty: 'x2', desc: 'Fundas descartables protectoras para suctor.', img: '/store/cubre-suctores.webp' },
-  { name: 'Gorros clásicos', qty: 'x2', desc: 'Gorros descartables con elástico.', img: '/store/gorros.webp' },
-  { name: 'Barbijos', qty: 'x2', desc: 'Descartables con filtro bacteriano.', img: '/store/barbijos.webp' },
-  { name: 'Cubre calzados', qty: 'x2', desc: 'Elastizados, con ajuste anatómico.', img: '/store/cubrecalzados.webp' },
+  { name: 'Batas con puños', qty: 'x2', per: 2, desc: 'Batas quirúrgicas con puños elastizados.', use: 'Protegen al profesional y a su asistente.', img: '/store/batas.webp' },
+  { name: 'Compresas impermeables', qty: '1 c/u', per: 2, desc: 'De 1x1 m y de 50x50 cm, estériles e impermeables.', use: 'Arman una superficie estéril para el instrumental.', img: '/store/compresas.webp' },
+  { name: 'Campo fenestrado', qty: 'x1', per: 1, desc: 'Campo fenestrado estéril por paciente.', use: 'Aísla al paciente y deja libre solo la zona de trabajo.', img: '/store/campo-fenestrado.webp' },
+  { name: 'Cubre suctores', qty: 'x2', per: 2, desc: 'Fundas descartables protectoras para suctor.', use: 'Evitan la contaminación cruzada en el equipo.', img: '/store/cubre-suctores.webp' },
+  { name: 'Gorros clásicos', qty: 'x2', per: 2, desc: 'Gorros descartables con elástico.', use: 'Mantienen el cabello recogido y fuera del campo.', img: '/store/gorros.webp' },
+  { name: 'Barbijos', qty: 'x2', per: 2, desc: 'Descartables con filtro bacteriano.', use: 'Barrera de protección para vías respiratorias.', img: '/store/barbijos.webp' },
+  { name: 'Cubre calzados', qty: 'x2', per: 2, desc: 'Elastizados, con ajuste anatómico.', use: 'Evitan llevar suciedad del exterior al quirófano.', img: '/store/cubrecalzados.webp' },
 ];
+
+// Piezas por kit (suma de lo que trae cada insumo) y cantidad de insumos distintos
+// (las compresas cuentan como 2: 1x1 m y 50x50 cm).
+export const KIT_PIECES = KIT_ITEMS.reduce((sum, item) => sum + item.per, 0);
+export const KIT_SUPPLIES = 8;
+
+export const FEATURES = [
+  { icon: 'layers', title: 'Tela SMS 45 g tricapa', text: 'Material de grado médico con barrera bacteriológica.' },
+  { icon: 'flask', title: 'Esterilizado por óxido de etileno', text: 'Envasado para llegar listo para usar en el quirófano.' },
+  { icon: 'badge', title: 'Cumple normas ANMAT', text: 'Un kit por procedimiento, con todo lo necesario.' },
+];
+
+// Video de YouTube (Short vertical) que se muestra en la galería del producto.
+export const VIDEO = { id: 'P83Y_BXiT0w', title: 'Video del kit quirúrgico GM Kit Studio' };
 
 export const TRUST_POINTS = [
   { icon: 'truck', text: 'Entrega en Tucumán y NOA' },
@@ -68,50 +82,45 @@ export const TRUST_POINTS = [
   { icon: 'refresh', text: 'Garantía de recambio' },
 ];
 
-export const INFO_BLOCKS = [
+export const FAQ_GROUPS = [
   {
-    id: 'calidad',
-    title: 'Características y bioseguridad',
-    body: [
-      'Material de grado médico: tela SMS 45 g tricapa, con barrera bacteriológica.',
-      'Esterilizado por óxido de etileno y envasado para llegar listo para usar en el quirófano.',
-      'Cumple las normas ANMAT. Cada kit trae todo lo necesario para un procedimiento.',
+    id: 'compra',
+    title: 'Compra y pago',
+    items: [
+      { q: '¿Necesito crear una cuenta para comprar?', a: 'No. Elegís la cantidad, completás tus datos, elegís cómo pagar y listo. No hace falta registrarte.' },
+      { q: '¿Cómo hago mi pedido?', a: 'Elegí la cantidad y tocá "Comprar ahora". En una sola pantalla completás tus datos, elegís cómo recibirlo y cómo pagar, y confirmás.' },
+      { q: '¿Qué medios de pago aceptan?', a: 'Mercado Pago (tarjetas de débito y crédito, dinero en cuenta y las cuotas que ofrezca tu tarjeta), transferencia bancaria y efectivo al recibir o retirar en Tucumán.' },
+      { q: '¿Cómo pago por transferencia?', a: 'Al confirmar el pedido te mostramos el alias, el CBU y el titular. Hacés la transferencia y nos mandás el comprobante por WhatsApp con tu número de pedido.' },
+      { q: '¿Cómo sigo mi pedido?', a: 'Al terminar te mostramos una página con tu número de pedido y su estado. Guardá ese enlace para volver a verlo cuando quieras.' },
+      { q: '¿Puedo pedir factura?', a: 'Sí. Indicalo en las notas del pedido o escribinos por WhatsApp.' },
     ],
   },
   {
     id: 'envios',
     title: 'Envíos y retiro',
-    body: [
-      'Envío a domicilio o al consultorio en Tucumán y NOA.',
-      'Retiro en sucursal: elegís día y horario y te enviamos la ubicación exacta por WhatsApp.',
-      'También podés acordar la entrega en persona con el vendedor. Para otras provincias, consultanos.',
+    items: [
+      { q: '¿Hacen envíos?', a: 'Sí, a domicilio o al consultorio en Tucumán y NOA. El costo del envío se coordina con vos al confirmar el pedido. También podés acordar la entrega en persona.' },
+      { q: '¿Cuánto tarda la entrega?', a: 'La coordinamos con vos apenas confirmamos tu pedido; en Tucumán suele ser en el día o al siguiente día hábil.' },
+      { q: '¿Puedo retirar mi pedido?', a: 'Sí. Elegís retiro en sucursal, indicás día y horario, y te enviamos la ubicación exacta por WhatsApp.' },
+      { q: '¿Envían a otras provincias?', a: 'Consultanos por WhatsApp y te decimos cómo hacerlo llegar a tu zona.' },
     ],
   },
   {
-    id: 'pagos',
-    title: 'Medios de pago',
-    body: [
-      'Mercado Pago: tarjetas de débito y crédito, cuotas y dinero en cuenta. Pago online seguro.',
-      'Transferencia (CBU/CVU o alias): al confirmar el pedido te mostramos los datos.',
-      'Efectivo: abonás al recibir o retirar tu pedido en Tucumán.',
+    id: 'kit',
+    title: 'El kit',
+    items: [
+      { q: '¿Qué trae cada kit?', a: '8 insumos (13 piezas): 2 batas con puños, compresas impermeables de 1x1 m y de 50x50 cm, 1 campo fenestrado, 2 cubre suctores, 2 gorros, 2 barbijos y 2 cubre calzados.' },
+      { q: '¿Vienen estériles?', a: 'Sí. Se esterilizan por óxido de etileno y se envasan para llegar listos para usar.' },
+      { q: '¿De qué material están hechos?', a: 'Tela SMS 45 g tricapa de grado médico, con barrera bacteriológica.' },
+      { q: '¿Qué pasa si un kit llega con algún problema?', a: 'Tenés garantía de recambio: escribinos por WhatsApp con tu número de pedido y lo resolvemos.' },
     ],
   },
   {
     id: 'mayor',
-    title: 'Compras por mayor (clínicas y grupos)',
-    body: [
-      'Podés comprar 10, 20 o más kits desde esta misma página: elegí la cantidad y listo.',
-      'Para pedidos grandes o abastecimiento recurrente, escribinos por WhatsApp y armamos una propuesta.',
-    ],
-  },
-  {
-    id: 'faq',
-    title: 'Preguntas frecuentes',
-    body: [
-      '¿Necesito crear una cuenta? No. Completás tus datos, elegís cómo pagar y listo.',
-      '¿Cuánto tarda la entrega? La coordinamos con vos apenas confirmamos tu pedido; en Tucumán suele ser en el día o al siguiente día hábil.',
-      '¿Qué pasa si un kit llega con algún problema? Tenés garantía de recambio: escribinos por WhatsApp y lo resolvemos.',
-      '¿Puedo pedir factura? Sí, indicalo en las notas del pedido o por WhatsApp.',
+    title: 'Compras por mayor',
+    items: [
+      { q: '¿Puedo comprar varios kits?', a: 'Sí. Elegí 10, 20 o más kits desde esta misma página, hasta el stock disponible.' },
+      { q: 'Soy una clínica o grupo, ¿arman propuestas para pedidos grandes?', a: 'Escribinos por WhatsApp con la cantidad que necesitás y armamos una propuesta para tu consultorio o clínica.' },
     ],
   },
 ];

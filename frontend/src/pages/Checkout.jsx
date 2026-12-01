@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Truck, MapPin, UserRound, Banknote, Landmark, CreditCard, Lock, Loader2 } from 'lucide-react';
 import QuantityStepper from '../components/store/QuantityStepper';
+import AnimatedNumber from '../components/store/AnimatedNumber';
 import { useStoreProduct } from '../hooks/useStoreProduct';
 import { useWhatsApp } from '../hooks/useWhatsApp';
 import { checkoutAPI } from '../lib/api';
@@ -339,7 +340,7 @@ const Checkout = () => {
             <dl className="mt-5 space-y-2 border-t border-[#E1D9CC] pt-4 text-sm">
               <div className="flex justify-between"><dt className="text-[#546A7E]">Subtotal ({qty} kit{qty > 1 ? 's' : ''})</dt><dd className="font-semibold text-[#0C3B45]">{formatARS(total)}</dd></div>
               <div className="flex justify-between"><dt className="text-[#546A7E]">Envío</dt><dd className="font-semibold text-[#0C3B45]">A coordinar</dd></div>
-              <div className="flex items-baseline justify-between border-t border-[#E1D9CC] pt-3"><dt className="text-base font-bold text-[#0C3B45]">Total</dt><dd className="font-bebas text-3xl text-[#0C3B45]" aria-live="polite">{formatARS(total)}</dd></div>
+              <div className="flex items-baseline justify-between border-t border-[#E1D9CC] pt-3"><dt className="text-base font-bold text-[#0C3B45]">Total</dt><dd className="font-bebas text-3xl text-[#0C3B45]" aria-live="polite"><AnimatedNumber value={total} /></dd></div>
             </dl>
 
             {submitButton('mt-5 hidden w-full lg:flex')}
