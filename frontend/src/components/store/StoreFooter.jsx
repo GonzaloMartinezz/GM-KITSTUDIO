@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle, Mail, MapPin } from 'lucide-react';
+import { MessageCircle, Mail, MapPin, LockKeyhole } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useWhatsApp } from '../../hooks/useWhatsApp';
 import { CONTACT_EMAIL, CITY } from '../../config/store';
 
 const StoreFooter = () => {
   const { number, link } = useWhatsApp();
+  const { isAdmin } = useAuth();
   const pretty = number.length === 13 ? `+${number.slice(0, 2)} ${number[2]} ${number.slice(3, 6)} ${number.slice(6, 9)}-${number.slice(9)}` : `+${number}`;
 
   return (
@@ -49,7 +51,13 @@ const StoreFooter = () => {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-[#DDF1EF]/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>© {new Date().getFullYear()} GM Kit Studio. Todos los derechos reservados.</p>
-          <Link to="/login" className="hover:text-white">Acceso administrador</Link>
+          <Link
+            to={isAdmin ? '/admin' : '/login'}
+            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 font-semibold text-[#DDF1EF] transition-colors hover:border-white/50 hover:text-white"
+          >
+            <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+            {isAdmin ? 'Ir al panel de administración' : 'Ingresar como administrador'}
+          </Link>
         </div>
       </div>
     </footer>

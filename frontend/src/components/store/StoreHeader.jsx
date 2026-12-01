@@ -1,14 +1,36 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, LayoutDashboard, LogOut } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useWhatsApp } from '../../hooks/useWhatsApp';
 import { track } from '../../lib/analytics';
+
+/**
+ * Barra solo para el administrador con sesión iniciada (como la de Shopify):
+ * acceso directo al panel y cierre de sesión. Los clientes nunca la ven.
+ */
+const AdminBar = () => {
+  const { isAdmin, logout } = useAuth();
+  if (!isAdmin) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-[#EBCB7A] bg-[#FFF4DB] px-4 py-1.5 text-xs font-medium text-[#6B4500] sm:text-[13px]">
+      <span>Estás viendo la tienda como administrador</span>
+      <Link to="/admin" className="inline-flex items-center gap-1.5 font-bold underline-offset-2 hover:underline">
+        <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" /> Ir al panel
+      </Link>
+      <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 font-bold underline-offset-2 hover:underline">
+        <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Cerrar sesión
+      </button>
+    </div>
+  );
+};
 
 const StoreHeader = () => {
   const { link } = useWhatsApp();
 
   return (
     <>
+      <AdminBar />
       <div className="bg-[#0C3B45] text-[#DDF1EF] text-center text-xs sm:text-[13px] font-medium px-4 py-2">
         <span className="sm:hidden">Envíos en Tucumán y NOA · Sin crear cuenta</span>
         <span className="hidden sm:inline">Envíos en Tucumán y NOA · Pagá con Mercado Pago, transferencia o efectivo · Sin crear cuenta</span>
