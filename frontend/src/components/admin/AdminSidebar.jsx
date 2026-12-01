@@ -1,8 +1,20 @@
 import React, { useState } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Target, Wallet, Package, Truck, ShoppingCart, LogOut, Menu, X, ChevronRight, ShieldCheck, ArrowLeft, Users, Settings } from 'lucide-react';
+import { Target, Wallet, Package, Truck, ShoppingCart, LogOut, Menu, X, ChevronRight, ShieldCheck, ArrowLeft, Users, Settings, Inbox } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNewOrdersCount } from '../../hooks/useNewOrders';
+
+// Globito rojo con la cantidad de pedidos nuevos sin ver.
+const NewBadge = ({ count, className = '' }) =>
+  count > 0 ? (
+    <span
+      aria-label={`${count} pedido${count === 1 ? '' : 's'} nuevo${count === 1 ? '' : 's'}`}
+      className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white ${className}`}
+    >
+      {count > 9 ? '9+' : count}
+    </span>
+  ) : null;
 
 const AdminSidebar = () => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -10,15 +22,17 @@ const AdminSidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const newOrders = useNewOrdersCount();
 
   const menuItems = [
     { icon: Target, path: '/admin', label: '00_Control Central' },
-    { icon: ShoppingCart, path: '/admin/ventas', label: '01_Ventas' },
-    { icon: Users, path: '/admin/clientes', label: '02_Clientes' },
-    { icon: Wallet, path: '/admin/finanzas', label: '03_Finanzas' },
-    { icon: Truck, path: '/admin/proveedores', label: '04_Proveedores' },
-    { icon: Package, path: '/admin/inventario', label: '05_Inventario' },
-    { icon: Settings, path: '/admin/configuracion', label: '06_Configuración' },
+    { icon: Inbox, path: '/admin/pedidos', label: '01_Pedidos', badge: true },
+    { icon: ShoppingCart, path: '/admin/ventas', label: '02_Ventas' },
+    { icon: Users, path: '/admin/clientes', label: '03_Clientes' },
+    { icon: Wallet, path: '/admin/finanzas', label: '04_Finanzas' },
+    { icon: Truck, path: '/admin/proveedores', label: '05_Proveedores' },
+    { icon: Package, path: '/admin/inventario', label: '06_Inventario' },
+    { icon: Settings, path: '/admin/configuracion', label: '07_Configuración' },
   ];
 
   const handleLogout = async () => {
@@ -63,6 +77,7 @@ const AdminSidebar = () => {
                 >
                   <item.icon size={20} strokeWidth={2.5} />
                   <span>{item.label}</span>
+                  {item.badge && <NewBadge count={newOrders} className="ml-auto" />}
                 </NavLink>
               ))}
             </div>
@@ -131,8 +146,9 @@ const AdminSidebar = () => {
                 className={`flex flex-col items-center justify-center w-18 h-full gap-1 transition-all ${isActive ? 'text-[#1E5A9C]' : 'text-[#8E8E93] hover:text-[#1E5A9C]'
                   }`}
               >
-                <div className={`p-1.5 rounded-full transition-colors ${isActive ? 'bg-[#1E5A9C]/10' : ''}`}>
+                <div className={`relative p-1.5 rounded-full transition-colors ${isActive ? 'bg-[#1E5A9C]/10' : ''}`}>
                   <item.icon size={20} strokeWidth={isActive ? 3 : 2} />
+                  {item.badge && <NewBadge count={newOrders} className="absolute -right-1.5 -top-1" />}
                 </div>
                 <span className={`text-[9px] whitespace-nowrap text-center leading-none ${isActive ? 'font-bold' : 'font-medium'}`}>
                   {shortLabel.replace('Configuración', 'Config.')}
@@ -180,10 +196,11 @@ const AdminSidebar = () => {
                 <NavLink
                   key={index}
                   to={item.path}
-                  className={`h-12 rounded-xl flex items-center transition-all ${isExpanded ? 'px-4 gap-4' : 'justify-center w-12 mx-auto'} ${isActive ? 'bg-white shadow-sm text-[#1E5A9C]' : 'text-[#8E8E93] hover:text-[#1E5A9C] hover:bg-black/5'}`}
+                  className={`relative h-12 rounded-xl flex items-center transition-all ${isExpanded ? 'px-4 gap-4' : 'justify-center w-12 mx-auto'} ${isActive ? 'bg-white shadow-sm text-[#1E5A9C]' : 'text-[#8E8E93] hover:text-[#1E5A9C] hover:bg-black/5'}`}
                   title={!isExpanded ? item.label : ''}
                 >
                   <item.icon size={22} strokeWidth={2.5} className="shrink-0" />
+                  {item.badge && <NewBadge count={newOrders} className={isExpanded ? 'ml-auto' : 'absolute -right-1 -top-1'} />}
                   {isExpanded && (
                     <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="font-medium whitespace-nowrap text-sm">
                       {item.label.split('_')[1] || item.label}

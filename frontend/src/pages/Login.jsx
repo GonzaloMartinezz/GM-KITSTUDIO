@@ -16,10 +16,9 @@ const Login = () => {
     ensureSession();
   }, [ensureSession]);
 
-  const [view, setView] = useState('home');
+  const [view, setView] = useState('login-form');
   const [mode, setMode] = useState('login');
   
-  console.log("GOOGLE_CLIENT_ID IS:", GOOGLE_CLIENT_ID, "import.meta.env:", import.meta.env);
   const [formData, setFormData] = useState({ email: '', name: '', password: '' });
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -47,12 +46,6 @@ const Login = () => {
   };
 
   const updateForm = (field, value) => setFormData(prev => ({ ...prev, [field]: value }));
-
-  const switchMode = (newMode) => {
-    clearError();
-    setMode(newMode);
-    setView(newMode === 'login' ? 'login-form' : 'step-email');
-  };
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -210,20 +203,6 @@ const Login = () => {
       <section className="w-full lg:w-[45%] flex items-center justify-center lg:justify-end px-4 sm:px-8 lg:pr-14 xl:pr-20 py-8 sm:py-12 min-h-screen lg:min-h-0">
         <div className="glass-card w-full max-w-105 rounded-3xl sm:rounded-4xl p-6 sm:p-10 my-auto">
 
-          {/* Tabs */}
-          <div className="flex p-1 bg-[#364B5D]/10 rounded-full mb-8 border border-white/40">
-            {['login', 'register'].map(m => (
-              <button
-                key={m}
-                onClick={() => switchMode(m)}
-                className={`flex-1 py-2 text-[11px] font-bold tracking-wider rounded-full transition-all duration-200 ${mode === m ? 'bg-white text-[#1e2f3e] shadow-sm' : 'text-[#364B5D]/70 hover:text-[#1e2f3e]'
-                  }`}
-              >
-                {m === 'login' ? 'INICIAR SESIÓN' : 'CREAR CUENTA'}
-              </button>
-            ))}
-          </div>
-
           {authError && (
             <div className="mb-5 px-4 py-2.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-700 text-xs font-medium text-center">
               {authError}
@@ -333,8 +312,8 @@ const Login = () => {
             {view === 'login-form' && (
               <motion.div key="login" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
                 <div>
-                  <h2 className="font-display font-bold text-3xl uppercase tracking-tight text-[#1e2f3e]">INGRESA TU CORREO</h2>
-                  <p className="text-xs text-[#546A7E] mt-1">Escribe aquí para continuar</p>
+                  <h2 className="font-display font-bold text-3xl uppercase tracking-tight text-[#1e2f3e]">ACCESO ADMINISTRADOR</h2>
+                  <p className="text-xs text-[#546A7E] mt-1">Solo para el administrador de GM Kit Studio</p>
                 </div>
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <label className="pill-input rounded-full px-5 py-3.5 flex items-center gap-3">
@@ -363,9 +342,6 @@ const Login = () => {
                     {!submitting && <svg className="w-4 h-4 text-[#546A7E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" /></svg>}
                   </button>
                 </form>
-                <button onClick={() => setView('home')} className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[#546A7E] hover:text-[#1e2f3e] transition-colors">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M10 19l-7-7m0 0l7-7m-7 7h18" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" /></svg> Volver
-                </button>
               </motion.div>
             )}
 

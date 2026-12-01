@@ -72,9 +72,6 @@ export const FEATURES = [
   { icon: 'badge', title: 'Cumple normas ANMAT', text: 'Un kit por procedimiento, con todo lo necesario.' },
 ];
 
-// Video de YouTube (Short vertical) que se muestra en la galería del producto.
-export const VIDEO = { id: 'P83Y_BXiT0w', title: 'Video del kit quirúrgico GM Kit Studio' };
-
 export const TRUST_POINTS = [
   { icon: 'truck', text: 'Entrega en Tucumán y NOA' },
   { icon: 'shield', text: 'Esterilizado por óxido de etileno' },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle, LayoutDashboard, LogOut } from 'lucide-react';
+import { MessageCircle, LayoutDashboard, LogOut, LogIn } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useWhatsApp } from '../../hooks/useWhatsApp';
 import { track } from '../../lib/analytics';
@@ -25,6 +25,27 @@ const AdminBar = () => {
   );
 };
 
+/**
+ * Acceso al panel — es solo para el dueño del negocio (los clientes compran sin
+ * cuenta). Se oculta cuando el administrador ya tiene la sesión iniciada: en ese
+ * caso aparece la barra amarilla de arriba.
+ */
+const AdminLoginButton = () => {
+  const { isAdmin } = useAuth();
+  if (isAdmin) return null;
+  return (
+    <Link
+      to="/login"
+      aria-label="Iniciar sesión (solo administrador)"
+      title="Iniciar sesión (solo administrador)"
+      className="inline-flex h-10 items-center gap-2 rounded-full border border-transparent px-3 text-sm font-semibold text-[#0C3B45]/75 transition-colors hover:border-[#0C3B45]/20 hover:bg-[#0C3B45]/5 hover:text-[#0C3B45]"
+    >
+      <LogIn className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden sm:inline">Ingresar</span>
+    </Link>
+  );
+};
+
 const StoreHeader = () => {
   const { link } = useWhatsApp();
 
@@ -42,6 +63,7 @@ const StoreHeader = () => {
             <span className="font-bebas text-2xl leading-none tracking-wide text-[#0C3B45]">GM KIT STUDIO</span>
           </Link>
 
+          <div className="flex items-center gap-1.5 sm:gap-2">
           <a
             href={link('¡Hola GM Kit Studio! Quiero hacer una consulta sobre el kit quirúrgico.')}
             target="_blank"
@@ -53,6 +75,8 @@ const StoreHeader = () => {
             <span className="hidden sm:inline">Consultar por WhatsApp</span>
             <span className="sm:hidden">WhatsApp</span>
           </a>
+          <AdminLoginButton />
+          </div>
         </div>
       </header>
     </>

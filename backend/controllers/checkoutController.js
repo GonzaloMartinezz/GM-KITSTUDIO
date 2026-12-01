@@ -3,6 +3,7 @@ const { Preference } = require('mercadopago');
 const mpClient = require('../config/mercadopago');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { notifyOrder } = require('../utils/notifyOrder');
 
 /**
  * Checkout público (sin cuenta): el cliente compra dejando solo sus datos de
@@ -199,8 +200,10 @@ const createCheckout = async (req, res, next) => {
       totalAmount,
     };
 
-    // Efectivo / transferencia: el pedido ya quedó registrado en el panel.
+    // Efectivo / transferencia: el pedido ya quedó registrado en el panel y te
+    // llega el aviso por email con todos los datos (en segundo plano).
     if (paymentMethod !== 'mercadopago') {
+      notifyOrder(order, { event: 'created' });
       return res.status(201).json(result);
     }
 
@@ -239,6 +242,9 @@ const createCheckout = async (req, res, next) => {
 
       order.payment.preferenceId = mpResult.id;
       await order.save();
+
+      // Aviso de pedido nuevo (queda "pendiente de pago" hasta que MP lo acredite).
+      notifyOrder(order, { event: 'created' });
 
       return res.status(201).json({
         ...result,

@@ -133,6 +133,27 @@ const getAllOrders = async (req, res, next) => {
 };
 
 /**
+ * @desc    Cantidad de pedidos nuevos (no cancelados) creados después de `since`
+ *          (timestamp en ms). Alimenta la campanita del panel.
+ * @route   GET /api/orders/new-count?since=<ms>
+ * @access  Admin
+ */
+const getNewOrdersCount = async (req, res, next) => {
+  try {
+    const sinceMs = Number(req.query.since);
+    const since = new Date(Number.isFinite(sinceMs) && sinceMs > 0 ? sinceMs : 0);
+    const count = await Order.countDocuments({
+      status: { $ne: 'cancelado' },
+      createdAt: { $gt: since },
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({ count });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * @desc    Obtener detalle de una orden
  * @route   GET /api/orders/:id
  * @access  Authenticated (dueño o admin)
@@ -149,7 +170,7 @@ const getOrderById = async (req, res, next) => {
     }
 
     // Solo el dueño o admin pueden ver la orden
-    if (order.user._id.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (order.user?._id?.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
       res.status(403);
       throw new Error('No tenés permiso para ver esta orden.');
     }
@@ -378,4 +399,4 @@ const deleteOrder = async (req, res, next) => {
   }
 };
 
-module.exports = { createOrder, getMyOrders, getAllOrders, getOrderById, updateOrderStatus, createManualOrder, updateOrder, deleteOrder };
+module.exports = { createOrder, getMyOrders, getAllOrders, getNewOrdersCount, getOrderById, updateOrderStatus, createManualOrder, updateOrder, deleteOrder };

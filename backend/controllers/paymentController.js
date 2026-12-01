@@ -4,6 +4,7 @@ const mpClient = require('../config/mercadopago');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Transaction = require('../models/Transaction');
+const { notifyOrder } = require('../utils/notifyOrder');
 
 /**
  * Devuelve la URL del frontend para armar los back_urls de Mercado Pago.
@@ -300,6 +301,11 @@ const webhook = async (req, res) => {
     }
 
     await order.save();
+
+    // Mercado Pago acreditó el pago: segundo aviso (solo la primera vez).
+    if (mpStatus === 'approved' && !wasApproved) {
+      notifyOrder(order, { event: 'paid' });
+    }
     return res.sendStatus(200);
   } catch (error) {
     console.error('❌ Error procesando webhook de Mercado Pago:', error?.message || error);

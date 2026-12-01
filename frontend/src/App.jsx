@@ -13,6 +13,7 @@ const OrderStatus = lazy(() => import('./pages/OrderStatus'));
 const Login = lazy(() => import('./pages/Login'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminPedidos = lazy(() => import('./pages/admin/AdminPedidos'));
 const AdminVentas = lazy(() => import('./pages/admin/AdminVentas'));
 const AdminInventario = lazy(() => import('./pages/admin/AdminInventario'));
 const AdminFinanzas = lazy(() => import('./pages/admin/AdminFinanzas'));
@@ -69,6 +70,7 @@ function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="inventario" element={<AdminInventario />} />
+            <Route path="pedidos" element={<AdminPedidos />} />
             <Route path="ventas" element={<AdminVentas />} />
             <Route path="finanzas" element={<AdminFinanzas />} />
             <Route path="proveedores" element={<AdminProveedores />} />
