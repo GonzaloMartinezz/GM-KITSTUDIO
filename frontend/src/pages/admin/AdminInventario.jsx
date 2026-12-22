@@ -73,7 +73,8 @@ const AdminInventario = () => {
   const minThreshold = kitProduct?.minStock ?? inventoryData?.minimumAlertThreshold ?? 30;
   const kitPrice = kitProduct?.price ?? inventoryData?.kitPrice ?? 9500;
   const stockSoldMonth = inventoryData?.stockSoldMonth || 0;
-  const stockInTransit = supplierOrders?.reduce((acc, o) => acc + (o.status === 'En Tránsito' ? (o.kits || 0) : 0), 0) || 0;
+  // Kits ya comprados al proveedor que todavía no llegaron (Pendiente o En Tránsito).
+  const stockInTransit = supplierOrders?.reduce((acc, o) => acc + (o.status === 'En Tránsito' || o.status === 'Pendiente' ? (o.kits || 0) : 0), 0) || 0;
   const kitsPurchasedTotal = inventoryData?.kitsPurchasedTotal ?? kitProduct?.totalPurchased ?? 0;
   const kitCost = inventoryData?.kitCost ?? kitProduct?.cost ?? 0;
 
@@ -91,11 +92,49 @@ const AdminInventario = () => {
   const unitMarginPercent = kitCost > 0 ? (unitProfit / kitCost) * 100 : 0;
 
   const [formError, setFormError] = useState('');
+  // El error de la reserva se muestra DENTRO del modal (el banner de arriba queda tapado por el fondo del modal).
+  const [reserveError, setReserveError] = useState('');
+  const [isSubmittingReserve, setIsSubmittingReserve] = useState(false);
+  // Errores de Despachar / Liberar (se muestran arriba de la tabla de reservas).
+  const [actionError, setActionError] = useState('');
+  const [busyResId, setBusyResId] = useState(null);
+
+  const openReserveModal = () => {
+    setReserveError('');
+    setIsReserveModalOpen(true);
+  };
+
+  const handleReservationAction = async (action, res) => {
+    if (busyResId) return;
+    setActionError('');
+    setBusyResId(res.id || res._id);
+    try {
+      await action(res.id || res._id);
+    } catch (err) {
+      setActionError(err?.response?.data?.message || 'No se pudo completar la acción. Probá de nuevo.');
+    } finally {
+      setBusyResId(null);
+    }
+  };
 
   const handleCreateReservation = async (e) => {
     e.preventDefault();
+    if (isSubmittingReserve) return;
     setFormError('');
-    const kits = Number(reserveForm.kits) || 1;
+    setReserveError('');
+    const kits = Math.floor(Number(reserveForm.kits));
+    if (!Number.isFinite(kits) || kits < 1) {
+      setReserveError('Ingresá una cantidad de kits mayor a 0.');
+      return;
+    }
+    if (kitProduct && kits > stockAvailable) {
+      setReserveError(
+        `Solo hay ${stockAvailable} kits disponibles para reservar (${stockFisico} en depósito, ${stockReserved} ya reservados).` +
+        (stockInTransit > 0 ? ` Tenés ${stockInTransit} kits comprados sin recibir: marcalos como "Recibido" en Proveedores para que sumen al stock.` : '')
+      );
+      return;
+    }
+    setIsSubmittingReserve(true);
     try {
       await addReservation({
         ...reserveForm,
@@ -114,7 +153,9 @@ const AdminInventario = () => {
         contact: '+54 9 381 ',
       });
     } catch (err) {
-      setFormError(err?.response?.data?.message || 'No se pudo crear la reserva.');
+      setReserveError(err?.response?.data?.message || 'No se pudo crear la reserva.');
+    } finally {
+      setIsSubmittingReserve(false);
     }
   };
 
@@ -481,6 +522,12 @@ const AdminInventario = () => {
       {/* ── TAB 1: KITS RESERVADOS (Detalle por cirugías) ── */}
       {activeTab === 'reservados' && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+          {actionError && (
+            <div className="mx-5 mt-4 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-start justify-between gap-3">
+              <span>{actionError}</span>
+              <button type="button" onClick={() => setActionError('')} className="font-bold text-red-400 hover:text-red-600" aria-label="Cerrar">✕</button>
+            </div>
+          )}
           <div className="p-5 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-base text-[#0F172A]">Kits Comprometidos para Cirugías</h3>
@@ -500,7 +547,7 @@ const AdminInventario = () => {
               </div>
 
               <button
-                onClick={() => setIsReserveModalOpen(true)}
+                onClick={openReserveModal}
                 className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
               >
                 <Plus size={14} />
@@ -534,7 +581,7 @@ const AdminInventario = () => {
                           Cuando un profesional o clínica reserve kits para una intervención quirúrgica, aparecerán aquí para control de turnos y señas.
                         </p>
                         <button
-                          onClick={() => setIsReserveModalOpen(true)}
+                          onClick={openReserveModal}
                           className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
                         >
                           <Plus size={14} />
@@ -545,18 +592,20 @@ const AdminInventario = () => {
                   </tr>
                 ) : (
                   filteredReservations.map((res) => (
-                    <tr key={res.id} className="hover:bg-[#F8FAFC]/80 transition-colors">
+                    <tr key={res.id || res._id} className="hover:bg-[#F8FAFC]/80 transition-colors">
                       <td className="py-3.5 px-4">
                         <strong className="text-[#0F172A] block text-sm">{res.doctor}</strong>
                         <span className="text-[11px] text-[#64748B]">{res.clinic}</span>
-                        <a
-                          href={`https://wa.me/${res.contact.replace(/\D/g, '')}?text=${encodeURIComponent('Hola ' + res.doctor + ', te escribo de GM Kit Studio para confirmar la entrega de los kits para la cirugía.')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] text-[#059669] hover:underline font-bold flex items-center gap-1 mt-0.5"
-                        >
-                          <MessageCircle size={11} /> {res.contact}
-                        </a>
+                        {String(res.contact || '').replace(/\D/g, '').length > 5 && (
+                          <a
+                            href={`https://wa.me/${String(res.contact).replace(/\D/g, '')}?text=${encodeURIComponent('Hola ' + res.doctor + ', te escribo de GM Kit Studio para confirmar la entrega de los kits para la cirugía.')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-[#059669] hover:underline font-bold flex items-center gap-1 mt-0.5"
+                          >
+                            <MessageCircle size={11} /> {res.contact}
+                          </a>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -573,29 +622,31 @@ const AdminInventario = () => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="text-sm font-black text-[#0F172A] block">${res.total.toLocaleString('es-AR')}</span>
+                        <span className="text-sm font-black text-[#0F172A] block">${(res.total || 0).toLocaleString('es-AR')}</span>
                         <span className="text-[11px] text-[#059669] font-semibold">{res.paymentStatus}</span>
                       </td>
 
                       <td className="py-3.5 px-4 text-center">
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700">
                           <Clock size={12} />
-                          {res.status}
+                          {res.status === 'reservado' ? 'Confirmado' : res.status}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => fulfillReservation(res.id)}
-                            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[#10B981] hover:bg-[#059669] text-white shadow-xs transition-all cursor-pointer"
+                            onClick={() => handleReservationAction(fulfillReservation, res)}
+                            disabled={busyResId === (res.id || res._id)}
+                            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[#10B981] hover:bg-[#059669] text-white shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                             title="Marcar como Despachado y Vendido"
                           >
                             Despachar
                           </button>
                           <button
-                            onClick={() => cancelReservation(res.id)}
-                            className="px-2 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer"
+                            onClick={() => handleReservationAction(cancelReservation, res)}
+                            disabled={busyResId === (res.id || res._id)}
+                            className="px-2 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                             title="Liberar kits al stock general"
                           >
                             Liberar
@@ -794,7 +845,10 @@ const AdminInventario = () => {
                       min="1"
                       required
                     />
-                    <span className="text-[10px] text-[#64748B]">Max disponible: {stockAvailable} kits</span>
+                    <span className="text-[10px] text-[#64748B] block">Max disponible: {stockAvailable} kits</span>
+                    {stockInTransit > 0 && (
+                      <span className="text-[10px] text-amber-600 block">+{stockInTransit} comprados sin recibir (marcalos "Recibido" en Proveedores)</span>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[#64748B] font-semibold mb-1">Total a Cobrar ($)</label>
@@ -854,6 +908,12 @@ const AdminInventario = () => {
                   />
                 </div>
 
+                {reserveError && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                    {reserveError}
+                  </div>
+                )}
+
                 <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E2E8F0]">
                   <button
                     type="button"
@@ -864,9 +924,10 @@ const AdminInventario = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md"
+                    disabled={isSubmittingReserve}
+                    className="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md disabled:opacity-60 disabled:cursor-wait"
                   >
-                    Confirmar Reserva
+                    {isSubmittingReserve ? 'Reservando...' : 'Confirmar Reserva'}
                   </button>
                 </div>
               </form>

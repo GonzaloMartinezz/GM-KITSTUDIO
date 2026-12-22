@@ -172,12 +172,24 @@ const buildStatCards = (timeframe, dash, kitProduct) => {
   ];
 };
 
+// Clave para juntar las compras de un mismo doctor aunque cambien mayúsculas,
+// tildes o espacios ("Federico  Lafuente" == "federico lafuente").
+const normalizeCustomerKey = (name) => String(name || 'cliente')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .toLowerCase();
+
 const orderToTransactionRow = (order) => {
   const firstItem = order.items?.[0] || {};
   const qty = (order.items || []).reduce((sum, it) => sum + (it.quantity || 0), 0);
+  const customerName = order.user?.name || order.customerName || 'Cliente';
   return {
     id: order._id,
-    customer: order.user?.name || order.customerName || 'Cliente',
+    customer: customerName,
+    customerKey: normalizeCustomerKey(customerName),
+    createdAt: order.createdAt || null,
     clinic: order.user?.clinicName || order.customerClinic || '',
     phone: order.user?.phone || order.customerPhone || '',
     product: firstItem.product?.name || firstItem.productName || 'Kit Odontológico Completo',
@@ -280,7 +292,8 @@ export const AdminDataProvider = ({ children }) => {
 
   const fetchSupplierOrders = useCallback(async () => {
     const { data } = await supplierOrdersAPI.list();
-    setSupplierOrders(data || []);
+    // La API devuelve _id; la UI usa order.id (botones recibir/pagar/eliminar).
+    setSupplierOrders((data || []).map((o) => ({ ...o, id: o._id })));
   }, []);
 
   const fetchDispatches = useCallback(async () => {
@@ -297,7 +310,7 @@ export const AdminDataProvider = ({ children }) => {
 
   const fetchReservations = useCallback(async () => {
     const { data } = await reservationsAPI.list({ status: 'reservado' });
-    setReservations(data || []);
+    setReservations((data || []).map((r) => ({ ...r, id: r._id })));
   }, []);
 
   const fetchLeads = useCallback(async () => {
@@ -569,12 +582,15 @@ export const AdminDataProvider = ({ children }) => {
   };
   const deleteSupplierOrder = async (id) => {
     await supplierOrdersAPI.remove(id);
-    await fetchSupplierOrders();
+    // Si la compra ya estaba recibida, el servidor descuenta esos kits del stock: refrescamos el kit.
+    await Promise.all([fetchSupplierOrders(), fetchKitProduct()]);
   };
 
   /* ── Inventario: derivado del Product "kit" + Reservations + SupplierOrders ── */
+  // Kits comprados al proveedor que todavía no llegaron (pendientes o en camino).
+  // Recién suman al stock disponible cuando la compra se marca como "Recibida".
   const stockInTransit = supplierOrders
-    .filter((o) => o.status === 'En Tránsito')
+    .filter((o) => o.status === 'En Tránsito' || o.status === 'Pendiente')
     .reduce((sum, o) => sum + (o.kits || 0), 0);
 
   const stockReserved = reservations.reduce((sum, r) => sum + (r.kits || 0), 0);

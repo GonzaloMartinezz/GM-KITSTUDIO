@@ -51,12 +51,19 @@ const AdminProveedores = () => {
     costPerKit: supplierData?.costPerKit || 5000,
     paymentMethod: 'Transferencia Bancaria CBU',
     paymentDate: '50% Anticipo hoy • 50% contra entrega',
-    dueDate: '20 Sep 2026',
+    dueDate: '',
     invoiceNumber: '',
     paymentStatus: 'Pendiente',
     pendingAmount: '',
   });
   const [formError, setFormError] = useState('');
+  // Error del modal "Registrar Compra" (se muestra adentro del modal, no atrás del fondo).
+  const [orderModalError, setOrderModalError] = useState('');
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  // Mensajes de las acciones de la tabla (recibir / pagar / eliminar).
+  const [tableError, setTableError] = useState('');
+  const [tableNotice, setTableNotice] = useState('');
+  const [busyOrderId, setBusyOrderId] = useState(null);
 
   if (!supplierData) return <div className="p-8 text-center text-slate-500">Cargando datos del proveedor...</div>;
 
@@ -77,58 +84,113 @@ const AdminProveedores = () => {
     }
   };
 
+  const openNewOrderModal = () => {
+    setOrderModalError('');
+    setIsNewOrderModalOpen(true);
+  };
+
   const handleCreateOrder = async (e) => {
     e.preventDefault();
+    if (isSavingOrder) return;
     setFormError('');
-    const total = Number(newOrderForm.kits) * Number(newOrderForm.costPerKit);
+    setOrderModalError('');
+    setTableError('');
+    setTableNotice('');
+    const kits = Number(newOrderForm.kits);
+    if (!Number.isInteger(kits) || kits < 1) {
+      setOrderModalError('Ingresá una cantidad de kits entera, mayor a 0.');
+      return;
+    }
+    setIsSavingOrder(true);
     try {
+      // El saldo pendiente lo calcula el servidor según el estado de pago
+      // (Pendiente = todo, Parcial 50% = la mitad, 100% pagado = 0).
       await addSupplierOrder({
         ...newOrderForm,
-        date: new Date().toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }),
-        total,
-        pendingAmount: newOrderForm.paymentStatus === 'Completado' ? 0 : Number(newOrderForm.pendingAmount || total),
+        kits,
+        pendingAmount: Number(newOrderForm.pendingAmount) || 0,
       });
+      setTableNotice(`Compra registrada: ${kits} kits. Cuando lleguen, tocá "Marcar Recibido" para que sumen al stock del Inventario.`);
       setIsNewOrderModalOpen(false);
       setNewOrderForm({
         kits: '',
         costPerKit: supplierData?.costPerKit || 5000,
         paymentMethod: 'Transferencia Bancaria CBU',
         paymentDate: '50% Anticipo hoy • 50% contra entrega',
-        dueDate: '20 Sep 2026',
+        dueDate: '',
         invoiceNumber: '',
         paymentStatus: 'Pendiente',
         pendingAmount: '',
       });
     } catch (err) {
-      setFormError(err?.response?.data?.message || 'No se pudo registrar la orden de compra.');
+      setOrderModalError(err?.response?.data?.message || 'No se pudo registrar la orden de compra.');
+    } finally {
+      setIsSavingOrder(false);
     }
   };
 
-  const handleMarkReceived = async (orderId) => {
+  // Las órdenes vienen de la API con _id (el contexto también les agrega id).
+  const getOrderId = (order) => order.id || order._id;
+  const orderNumber = (order) => `OC-${String(getOrderId(order) || '').slice(-6).toUpperCase()}`;
+  const fmt = (n) => `$${(Number(n) || 0).toLocaleString('es-AR')}`;
+  // Lo que todavía se le debe al proveedor por esa orden:
+  // 100% pagado = 0 • Pendiente = todo • Parcial 50% = el saldo guardado (o la mitad).
+  const remainingToPay = (order) => {
+    const total = Number(order.total) || 0;
+    if (order.paymentStatus === 'Completado') return 0;
+    if (order.paymentStatus === 'Parcial 50%') {
+      const saved = Number(order.pendingAmount) || 0;
+      return saved > 0 ? Math.min(saved, total) : Math.round(total / 2);
+    }
+    return total;
+  };
+
+  // Corre una acción de la tabla con candado anti doble clic y mensajes claros.
+  const runOrderAction = async (order, action, successMessage, fallbackError) => {
+    if (busyOrderId) return;
     setFormError('');
+    setTableError('');
+    setTableNotice('');
+    setBusyOrderId(getOrderId(order));
     try {
-      await updateSupplierOrder(orderId, { status: 'Recibido' });
+      const result = await action(getOrderId(order));
+      setTableNotice(typeof successMessage === 'function' ? successMessage(result) : successMessage);
     } catch (err) {
-      setFormError(err?.response?.data?.message || 'No se pudo marcar la orden como recibida.');
+      setTableError(err?.response?.data?.message || fallbackError);
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
-  const handleMarkPaid = async (orderId) => {
-    setFormError('');
-    try {
-      await updateSupplierOrder(orderId, { paymentStatus: 'Completado', pendingAmount: 0, paymentDate: `100% Pagado (${new Date().toLocaleDateString('es-AR')})` });
-    } catch (err) {
-      setFormError(err?.response?.data?.message || 'No se pudo marcar la orden como pagada.');
-    }
+  const handleMarkReceived = (order) => {
+    if (!window.confirm(`¿Llegaron los ${order.kits} kits de la compra ${orderNumber(order)}?\n\nSe suman al stock del Inventario y se registra el gasto de ${fmt(order.total)}.`)) return;
+    return runOrderAction(
+      order,
+      (id) => updateSupplierOrder(id, { status: 'Recibido' }),
+      `Compra ${orderNumber(order)} recibida: +${order.kits} kits en el stock del Inventario.`,
+      'No se pudo marcar la orden como recibida.'
+    );
   };
 
-  const handleDeleteSupplierOrder = async (orderId) => {
-    setFormError('');
-    try {
-      await deleteSupplierOrder(orderId);
-    } catch (err) {
-      setFormError(err?.response?.data?.message || 'No se pudo eliminar la orden.');
-    }
+  const handleMarkPaid = (order) => runOrderAction(
+    order,
+    (id) => updateSupplierOrder(id, { paymentStatus: 'Completado', pendingAmount: 0, paymentDate: `100% Pagado (${new Date().toLocaleDateString('es-AR')})` }),
+    `Compra ${orderNumber(order)} marcada como 100% pagada.`,
+    'No se pudo marcar la orden como pagada.'
+  );
+
+  const handleDeleteSupplierOrder = (order) => {
+    const received = order.status === 'Recibido';
+    const question = received
+      ? `La compra ${orderNumber(order)} ya fue recibida.\n\nSi la eliminás se descuentan ${order.kits} kits del stock y se anula su gasto de ${fmt(order.total)}.\n\n¿Eliminarla igual?`
+      : `¿Eliminar la compra ${orderNumber(order)} (${order.kits} kits, ${fmt(order.total)})?`;
+    if (!window.confirm(question)) return;
+    return runOrderAction(
+      order,
+      (id) => deleteSupplierOrder(id),
+      received ? `Compra ${orderNumber(order)} eliminada: se descontaron ${order.kits} kits del stock.` : `Compra ${orderNumber(order)} eliminada.`,
+      'No se pudo eliminar la orden.'
+    );
   };
 
   const calculateGrossMargin = () => {
@@ -144,9 +206,15 @@ const AdminProveedores = () => {
   const lastSupplierOrder = [...(supplierOrders || [])].sort(
     (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
   )[0] || null;
-  const lastPaidAmount = lastSupplierOrder
-    ? Math.max((lastSupplierOrder.total || 0) - (lastSupplierOrder.pendingAmount || 0), 0)
-    : 0;
+
+  // Totales de TODO el historial (no solo de la última compra).
+  const orders = supplierOrders || [];
+  const totalInvested = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const totalPending = orders.reduce((sum, o) => sum + remainingToPay(o), 0);
+  const totalPaid = Math.max(totalInvested - totalPending, 0);
+  const kitsBought = orders.reduce((sum, o) => sum + (Number(o.kits) || 0), 0);
+  const kitsReceived = orders.filter((o) => o.status === 'Recibido').reduce((sum, o) => sum + (Number(o.kits) || 0), 0);
+  const kitsToReceive = kitsBought - kitsReceived;
 
   return (
     <div className="w-full min-h-full font-geist flex flex-col relative pb-16">
@@ -214,27 +282,29 @@ const AdminProveedores = () => {
               {lastSupplierOrder ? new Date(lastSupplierOrder.createdAt).toLocaleDateString('es-AR') : 'Sin compras'}
             </h2>
             <p className="text-[9px] sm:text-xs text-[#64748B] mt-1 sm:mt-1.5 truncate">
-              {lastSupplierOrder ? `Estado: ${lastSupplierOrder.status}` : 'Registra tu compra'}
+              {lastSupplierOrder ? `${lastSupplierOrder.kits} kits • ${lastSupplierOrder.status}` : 'Registra tu compra'}
             </p>
           </div>
         </div>
 
-        {/* Metric 2: Cantidad de Kits Recibidos en esa Compra */}
+        {/* Metric 2: Kits comprados en todo el historial */}
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] shadow-xs flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-1 sm:gap-2 mb-2 sm:mb-3">
             <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1 sm:gap-1.5 truncate">
-              <Package className="w-3 h-3 sm:w-4 sm:h-4 text-[#1E5A9C] shrink-0" /> Kits Recibidos
+              <Package className="w-3 h-3 sm:w-4 sm:h-4 text-[#1E5A9C] shrink-0" /> Kits Comprados
             </span>
           </div>
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A] truncate">
-              {lastSupplierOrder?.kits || 0}
+              {kitsBought}
             </h2>
-            <p className="text-[9px] sm:text-xs text-[#64748B] mt-1 sm:mt-1.5 truncate">en ese pedido</p>
+            <p className="text-[9px] sm:text-xs text-[#64748B] mt-1 sm:mt-1.5 truncate">
+              {kitsReceived} recibidos{kitsToReceive > 0 ? ` • ${kitsToReceive} por recibir` : ''}
+            </p>
           </div>
         </div>
 
-        {/* Metric 3: Monto Abonado en esa Compra */}
+        {/* Metric 3: Monto abonado en todo el historial */}
         <div className="col-span-2 md:col-span-1 bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] shadow-xs flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between gap-1 sm:gap-2 mb-2 sm:mb-3">
             <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1 sm:gap-1.5 truncate">
@@ -243,10 +313,12 @@ const AdminProveedores = () => {
           </div>
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A] truncate">
-              ${lastPaidAmount.toLocaleString('es-AR')}
+              {fmt(totalPaid)}
             </h2>
             <p className="text-[9px] sm:text-xs text-[#64748B] mt-1 sm:mt-1.5 truncate">
-              {lastSupplierOrder ? `de $${(lastSupplierOrder.total || 0).toLocaleString('es-AR')} totales` : 'último pedido registrado'}
+              {orders.length > 0
+                ? `de ${fmt(totalInvested)} invertidos${totalPending > 0 ? ` • saldo ${fmt(totalPending)}` : ' • sin deuda'}`
+                : 'sin compras registradas'}
             </p>
           </div>
         </div>
@@ -472,13 +544,30 @@ const AdminProveedores = () => {
               </div>
 
               <button
-                onClick={() => setIsNewOrderModalOpen(true)}
+                onClick={openNewOrderModal}
                 className="flex items-center gap-1.5 bg-[#1E5A9C] hover:bg-[#16487D] text-white px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
               >
                 <Plus size={14} />
                 <span>Registrar Compra</span>
               </button>
             </div>
+
+            {(tableError || tableNotice) && (
+              <div className="px-5 pt-4 space-y-2">
+                {tableError && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-start justify-between gap-3">
+                    <span>{tableError}</span>
+                    <button type="button" onClick={() => setTableError('')} className="font-bold text-red-400 hover:text-red-600" aria-label="Cerrar">✕</button>
+                  </div>
+                )}
+                {tableNotice && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium flex items-start justify-between gap-3">
+                    <span>{tableNotice}</span>
+                    <button type="button" onClick={() => setTableNotice('')} className="font-bold text-emerald-400 hover:text-emerald-600" aria-label="Cerrar">✕</button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -506,7 +595,7 @@ const AdminProveedores = () => {
                             Todas las compras de paquetes cerrados emitidas a BioTex Médica S.A. y sus vencimientos de pago se listarán aquí.
                           </p>
                           <button
-                            onClick={() => setIsNewOrderModalOpen(true)}
+                            onClick={openNewOrderModal}
                             className="flex items-center gap-1.5 bg-[#1E5A9C] hover:bg-[#16487D] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
                           >
                             <Plus size={14} />
@@ -517,30 +606,36 @@ const AdminProveedores = () => {
                     </tr>
                   ) : (
                     supplierOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-[#F8FAFC]/80 transition-colors">
+                      <tr key={getOrderId(order)} className="hover:bg-[#F8FAFC]/80 transition-colors">
                         <td className="py-3.5 px-4">
-                          <strong className="text-[#0F172A] block">{order.id}</strong>
+                          <strong className="text-[#0F172A] block">{orderNumber(order)}</strong>
                           <span className="text-[11px] text-[#64748B]">{order.invoiceNumber || 'Factura A'}</span>
-                          <span className="text-[10px] text-[#94A3B8] block">{order.date}</span>
+                          <span className="text-[10px] text-[#94A3B8] block">
+                            {order.createdAt ? new Date(order.createdAt).toLocaleDateString('es-AR') : '—'}
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <strong className="text-[#0F172A]">{order.kits} kits</strong>
-                          <span className="text-[11px] text-[#64748B] block">${order.costPerKit.toLocaleString('es-AR')} c/u</span>
+                          <strong className="text-[#0F172A]">{order.kits || 0} kits</strong>
+                          <span className="text-[11px] text-[#64748B] block">{fmt(order.costPerKit)} c/u</span>
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <span className="text-sm font-black text-[#0F172A]">${order.total.toLocaleString('es-AR')}</span>
+                          <span className="text-sm font-black text-[#0F172A]">{fmt(order.total)}</span>
                           <span className="text-[10px] text-[#64748B] block">{order.paymentMethod}</span>
+                          <span className="text-[10px] font-semibold block mt-0.5">
+                            <span className="text-[#059669]">Pagado {fmt((Number(order.total) || 0) - remainingToPay(order))}</span>
+                            {remainingToPay(order) > 0 && <span className="text-[#C2410C]"> • Debe {fmt(remainingToPay(order))}</span>}
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-4 max-w-56">
                           <span className="text-[#334155] font-medium leading-snug block">
                             {order.paymentDate}
                           </span>
-                          {order.pendingAmount > 0 && (
+                          {remainingToPay(order) > 0 && (
                             <span className="text-[11px] text-[#C2410C] font-bold block mt-0.5">
-                              Vence Saldo: {order.dueDate} (${order.pendingAmount.toLocaleString('es-AR')})
+                              Vence Saldo: {order.dueDate || 'A coordinar'} ({fmt(remainingToPay(order))})
                             </span>
                           )}
                         </td>
@@ -577,8 +672,9 @@ const AdminProveedores = () => {
                           <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             {order.status !== 'Recibido' && (
                               <button
-                                onClick={() => handleMarkReceived(order.id)}
-                                className="px-2 py-1 text-[11px] font-bold rounded-lg bg-[#1E5A9C]/10 hover:bg-[#1E5A9C]/20 text-[#1E5A9C] transition-colors"
+                                onClick={() => handleMarkReceived(order)}
+                                disabled={busyOrderId === getOrderId(order)}
+                                className="px-2 py-1 text-[11px] font-bold rounded-lg bg-[#1E5A9C]/10 hover:bg-[#1E5A9C]/20 text-[#1E5A9C] transition-colors disabled:opacity-50 disabled:cursor-wait"
                                 title="Marcar como Recibido (suma stock y registra el gasto)"
                               >
                                 Marcar Recibido
@@ -586,16 +682,18 @@ const AdminProveedores = () => {
                             )}
                             {order.paymentStatus !== 'Completado' && (
                               <button
-                                onClick={() => handleMarkPaid(order.id)}
-                                className="px-2 py-1 text-[11px] font-bold rounded-lg bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#059669] transition-colors"
+                                onClick={() => handleMarkPaid(order)}
+                                disabled={busyOrderId === getOrderId(order)}
+                                className="px-2 py-1 text-[11px] font-bold rounded-lg bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#059669] transition-colors disabled:opacity-50 disabled:cursor-wait"
                                 title="Marcar como 100% Pagado"
                               >
                                 Marcar Pagado
                               </button>
                             )}
                             <button
-                              onClick={() => handleDeleteSupplierOrder(order.id)}
-                              className="p-1.5 text-[#94A3B8] hover:text-red-600 rounded-lg transition-colors"
+                              onClick={() => handleDeleteSupplierOrder(order)}
+                              disabled={busyOrderId === getOrderId(order)}
+                              className="p-1.5 text-[#94A3B8] hover:text-red-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-wait"
                               title="Eliminar Orden"
                             >
                               <Trash2 size={14} />
@@ -889,6 +987,12 @@ const AdminProveedores = () => {
                   />
                 </div>
 
+                {orderModalError && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                    {orderModalError}
+                  </div>
+                )}
+
                 <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#E2E8F0]">
                   <button
                     type="button"
@@ -899,9 +1003,10 @@ const AdminProveedores = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-[#1E5A9C] text-white text-xs font-bold shadow-md hover:bg-[#16487D]"
+                    disabled={isSavingOrder}
+                    className="px-5 py-2 rounded-xl bg-[#1E5A9C] text-white text-xs font-bold shadow-md hover:bg-[#16487D] disabled:opacity-60 disabled:cursor-wait"
                   >
-                    Guardar Orden
+                    {isSavingOrder ? 'Guardando...' : 'Guardar Orden'}
                   </button>
                 </div>
               </form>

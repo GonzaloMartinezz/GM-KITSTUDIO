@@ -410,7 +410,7 @@ const getBuyers = async (req, res, next) => {
             $cond: [
               { $ifNull: ['$user', false] },
               { $concat: ['u:', { $toString: '$user' }] },
-              { $concat: ['n:', { $ifNull: ['$customerName', ''] }, '|', { $ifNull: ['$customerPhone', ''] }] },
+              { $concat: ['n:', { $toLower: { $trim: { input: { $ifNull: ['$customerName', ''] } } } }] },
             ],
           },
           buyerName: { $ifNull: ['$userInfo.name', '$customerName'] },
@@ -418,13 +418,16 @@ const getBuyers = async (req, res, next) => {
           buyerClinic: { $ifNull: ['$userInfo.clinicName', '$customerClinic'] },
         },
       },
+      // Más reciente primero: el nombre que se muestra es el de la última compra.
+      { $sort: { createdAt: -1 } },
       {
         $group: {
           _id: '$buyerKey',
           userId: { $first: '$user' },
           name: { $first: '$buyerName' },
-          phone: { $first: '$buyerPhone' },
-          clinic: { $first: '$buyerClinic' },
+          // $max prefiere el dato cargado sobre el vacío (una compra sin teléfono no pisa a otra que sí lo tiene).
+          phone: { $max: '$buyerPhone' },
+          clinic: { $max: '$buyerClinic' },
           totalSpent: { $sum: '$totalAmount' },
           totalOrders: { $sum: 1 },
           lastPurchaseDate: { $max: '$createdAt' },

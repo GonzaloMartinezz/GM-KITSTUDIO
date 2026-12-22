@@ -33,6 +33,9 @@ const AdminFinanzas = () => {
 
   const [activeTab, setActiveTab] = useState('Todos'); // 'Todos' | 'Completado' | 'Enviado' | 'En Preparación'
   const [searchQuery, setSearchQuery] = useState('');
+  // Período del registro de cobranzas. Por defecto "Todo el historial" para que las
+  // compras anteriores de un doctor se sumen con las de hoy.
+  const [period, setPeriod] = useState('Todo el historial'); // 'Todo el historial' | 'Esta semana' | 'Este mes' | 'Este año'
 
   // Financial summary metrics based on actual transactions
   const totalRevenue = stats[0]?.value || '$0';
@@ -52,6 +55,22 @@ const AdminFinanzas = () => {
     ? Math.round((buyers.filter((b) => (b.totalOrders || 0) > 1).length / buyers.length) * 100)
     : 0;
 
+  const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-AR')}`;
+
+  // Inicio del período elegido (null = todo el historial)
+  const periodStart = (() => {
+    const now = new Date();
+    if (period === 'Esta semana') {
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+      return monday;
+    }
+    if (period === 'Este mes') return new Date(now.getFullYear(), now.getMonth(), 1);
+    if (period === 'Este año') return new Date(now.getFullYear(), 0, 1);
+    return null;
+  })();
+  const inPeriod = (t) => !periodStart || (t.createdAt && new Date(t.createdAt) >= periodStart);
+
   // Filtered transactions for the finance table
   const filteredList = transactions.filter((t) => {
     const matchesTab =
@@ -65,8 +84,42 @@ const AdminFinanzas = () => {
       t.clinic?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (t.paymentMethod && t.paymentMethod.toLowerCase().includes(searchQuery.toLowerCase()));
 
-    return matchesTab && matchesSearch;
+    return matchesTab && matchesSearch && inPeriod(t);
   });
+
+  // Un solo renglón por doctor: se suman todas sus compras (kits y montos).
+  const clientGroups = new Map();
+  filteredList.forEach((t) => {
+    const key = t.customerKey || String(t.customer || 'cliente').toLowerCase();
+    const ts = t.createdAt ? new Date(t.createdAt).getTime() : 0;
+    let group = clientGroups.get(key);
+    if (!group) {
+      group = { key, customer: t.customer, clinic: t.clinic, img: t.img, qty: 0, total: 0, orders: [], lastTs: -1 };
+      clientGroups.set(key, group);
+    }
+    group.qty += t.qty || 0;
+    group.total += t.numericTotal || 0;
+    group.orders.push(t);
+    if (ts >= group.lastTs) {
+      // El dato de la compra más reciente es el que se muestra.
+      group.lastTs = ts;
+      group.customer = t.customer;
+      group.img = t.img;
+      if (t.clinic) group.clinic = t.clinic;
+    } else if (!group.clinic && t.clinic) {
+      group.clinic = t.clinic;
+    }
+  });
+  const ranking = [...clientGroups.values()]
+    .map((g) => ({
+      ...g,
+      orders: [...g.orders].sort((a, b) => (new Date(b.createdAt || 0)) - (new Date(a.createdAt || 0))),
+      lastDate: g.lastTs > 0 ? new Date(g.lastTs).toLocaleDateString('es-AR') : 'Reciente',
+    }))
+    .sort((a, b) => b.total - a.total || b.qty - a.qty);
+  const periodOrders = ranking.reduce((sum, g) => sum + g.orders.length, 0);
+  const periodKits = ranking.reduce((sum, g) => sum + g.qty, 0);
+  const periodTotal = ranking.reduce((sum, g) => sum + g.total, 0);
 
 
 
@@ -307,7 +360,7 @@ const AdminFinanzas = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F1F5F9]">
           <div>
             <h2 className="text-base font-bold text-[#0F172A]">Registro de Cobranzas por Clínica</h2>
-            <p className="text-xs text-[#64748B]">Facturación y pagos realizados por profesionales odontológicos</p>
+            <p className="text-xs text-[#64748B]">Cada profesional aparece una sola vez, con todas sus compras sumadas</p>
           </div>
 
           {/* Filter Pills Tabs (from reference image 2) */}
@@ -328,9 +381,9 @@ const AdminFinanzas = () => {
           </div>
         </div>
 
-        {/* Search bar */}
-        <div className="py-4">
-          <div className="relative max-w-sm">
+        {/* Search bar + período */}
+        <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative w-full max-w-sm">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
             <input
               type="text"
@@ -340,56 +393,103 @@ const AdminFinanzas = () => {
               className="w-full pl-9 pr-4 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F172A]"
             />
           </div>
+
+          <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-xl text-[11px] font-semibold overflow-x-auto">
+            {['Todo el historial', 'Esta semana', 'Este mes', 'Este año'].map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                  period === p
+                    ? 'bg-white text-[#0F172A] shadow-xs'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Rows List matching reference image 2 format */}
+        {/* Resumen del período + ranking: un renglón por doctor con todas sus compras sumadas */}
+        {ranking.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-[#475569]">
+            <span><strong className="text-[#0F172A]">{ranking.length}</strong> {ranking.length === 1 ? 'profesional' : 'profesionales'}</span>
+            <span><strong className="text-[#0F172A]">{periodOrders}</strong> {periodOrders === 1 ? 'compra' : 'compras'}</span>
+            <span><strong className="text-[#0F172A]">{periodKits}</strong> {periodKits === 1 ? 'kit' : 'kits'}</span>
+            <span>Cobrado: <strong className="text-[#0F172A]">{money(periodTotal)}</strong></span>
+            <span className="text-[#94A3B8]">• Ordenado de mayor a menor monto comprado</span>
+          </div>
+        )}
+
         <div className="divide-y divide-[#F1F5F9]">
-          {filteredList.length === 0 ? (
+          {ranking.length === 0 ? (
             <div className="py-12 text-center text-xs text-[#64748B]">
-              <p className="font-bold text-sm text-[#0F172A] mb-1">No hay cobros registrados todavía</p>
-              <p className="text-xs text-[#94A3B8]">Los cobros y entregas de kits odontológicos aparecerán listados aquí.</p>
+              <p className="font-bold text-sm text-[#0F172A] mb-1">No hay cobros registrados en este período</p>
+              <p className="text-xs text-[#94A3B8]">Los cobros y entregas de kits odontológicos aparecerán listados aquí, un renglón por profesional.</p>
             </div>
           ) : (
-            filteredList.map((item) => (
-              <div
-                key={item.id}
-                className="py-3.5 px-2 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] rounded-xl transition-colors group"
-              >
-                {/* Doctor / Clinic info */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={item.img}
-                    alt={item.customer}
-                    className="w-9 h-9 rounded-full object-cover border border-[#E2E8F0] shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-[#0F172A] truncate group-hover:text-[#1E5A9C] transition-colors">
-                      {item.customer}
-                    </div>
-                    <div className="text-[11px] text-[#64748B] truncate">
-                      {item.clinic}
+            ranking.map((client, index) => (
+              <details key={client.key} className="group/det rounded-xl hover:bg-[#F8FAFC] transition-colors">
+                <summary className="py-3.5 px-2 flex items-center justify-between gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  {/* Posición + Doctor / Clínica */}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                      index === 0 ? 'bg-amber-100 text-amber-700' : index === 1 ? 'bg-slate-200 text-slate-600' : index === 2 ? 'bg-orange-100 text-orange-700' : 'bg-[#F1F5F9] text-[#94A3B8]'
+                    }`}>
+                      {index + 1}
+                    </span>
+                    <img
+                      src={client.img}
+                      alt={client.customer}
+                      className="w-9 h-9 rounded-full object-cover border border-[#E2E8F0] shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-[#0F172A] truncate">
+                        {client.customer}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] truncate">
+                        {client.clinic || 'Sin clínica cargada'}
+                        {client.orders.length > 1 && ` • ${client.orders.length} compras`}
+                      </div>
                     </div>
                   </div>
+
+                  {/* Kits sumados */}
+                  <div className="text-center shrink-0">
+                    <span className="text-xs font-semibold text-[#475569]">
+                      {client.qty} {client.qty === 1 ? 'Kit' : 'Kits'}
+                    </span>
+                    <div className="text-[10px] text-[#94A3B8]">
+                      {client.orders.length === 1 ? (client.orders[0].paymentMethod || 'Transferencia') : `Última: ${client.lastDate}`}
+                    </div>
+                  </div>
+
+                  {/* Monto sumado */}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-extrabold text-[#0F172A]">
+                      {money(client.total)}{' '}
+                      <span className="text-[10px] font-normal text-[#64748B]">Cobrado</span>
+                    </span>
+                    <ChevronDown size={14} className="text-[#94A3B8] transition-transform group-open/det:rotate-180" />
+                  </div>
+                </summary>
+
+                {/* Detalle: cada compra por separado */}
+                <div className="mx-2 mb-3 rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
+                  {client.orders.map((order) => (
+                    <div key={order.id} className="px-3 py-2 flex items-center justify-between gap-3 text-[11px] border-b last:border-b-0 border-[#F1F5F9]">
+                      <span className="text-[#64748B] w-20 shrink-0">{order.date}</span>
+                      <span className="text-[#475569] flex-1 truncate">
+                        {order.qty} {order.qty === 1 ? 'kit' : 'kits'} • {order.paymentMethod || 'Transferencia'}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] shrink-0">{order.status}</span>
+                      <span className="font-bold text-[#0F172A] w-24 text-right shrink-0">{order.total}</span>
+                    </div>
+                  ))}
                 </div>
-
-                {/* Kits Count */}
-                <div className="text-center shrink-0">
-                  <span className="text-xs font-semibold text-[#475569]">
-                    {item.qty} {item.qty === 1 ? 'Kit' : 'Kits'}
-                  </span>
-                  <div className="text-[10px] text-[#94A3B8]">{item.paymentMethod || 'Transferencia'}</div>
-                </div>
-
-                {/* Amount Earned / Cobrado */}
-                <div className="flex items-center gap-4 shrink-0">
-                  <span className="text-xs font-extrabold text-[#0F172A]">
-                    {item.total}{' '}
-                    <span className="text-[10px] font-normal text-[#64748B]">Cobrado</span>
-                  </span>
-
-
-                </div>
-              </div>
+              </details>
             ))
           )}
         </div>
